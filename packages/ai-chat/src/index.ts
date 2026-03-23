@@ -597,11 +597,7 @@ export class AIChatAgent<
           } else if (this._pendingAutoContinuation) {
             this._awaitingStreamStartConnections.set(connection.id, connection);
           } else {
-            connection.send(
-              JSON.stringify({
-                type: MessageType.CF_AGENT_STREAM_RESUME_NONE
-              })
-            );
+            this._scheduleResumeNoneUnlessPending(connection);
           }
           return;
         }
@@ -737,6 +733,30 @@ export class AIChatAgent<
       this._notifyStreamResuming(connection);
     }
     this._awaitingStreamStartConnections.clear();
+  }
+
+  private _scheduleResumeNoneUnlessPending(connection: Connection) {
+    setTimeout(() => {
+      if (this._pendingResumeConnections.has(connection.id)) {
+        return;
+      }
+
+      if (this._resumableStream.hasActiveStream()) {
+        this._notifyStreamResuming(connection);
+        return;
+      }
+
+      if (this._pendingAutoContinuation) {
+        this._awaitingStreamStartConnections.set(connection.id, connection);
+        return;
+      }
+
+      connection.send(
+        JSON.stringify({
+          type: MessageType.CF_AGENT_STREAM_RESUME_NONE
+        })
+      );
+    }, 25);
   }
 
   private _clearPendingAutoContinuation(sendNone = false) {
