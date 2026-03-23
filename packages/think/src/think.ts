@@ -57,11 +57,7 @@
  */
 
 import type { LanguageModel, ModelMessage, ToolSet, UIMessage } from "ai";
-import {
-  convertToModelMessages,
-  stepCountIs,
-  streamText
-} from "ai";
+import { convertToModelMessages, stepCountIs, streamText } from "ai";
 import {
   Agent,
   __DO_NOT_USE_WILL_BREAK__agentContext as agentContext
@@ -195,7 +191,6 @@ export class Think<
    */
   fibers = false;
 
-
   /**
    * Cache of last-persisted JSON for each message ID.
    * Used for incremental persistence: skip SQL writes for unchanged messages.
@@ -262,7 +257,9 @@ export class Think<
         defaultContent: def.defaultContent,
         maxTokens: def.maxTokens,
         readonly: def.readonly,
-        provider: def.readonly ? undefined : (def.provider ?? new AgentContextProvider(this, def.label)),
+        provider: def.readonly
+          ? undefined
+          : (def.provider ?? new AgentContextProvider(this, def.label))
       });
     }
     this.sessions = mgr;
@@ -893,7 +890,8 @@ export class Think<
               }
               // Track usage
               const usage = (data as Record<string, unknown>).usage as
-                { promptTokens?: number; completionTokens?: number } | undefined;
+                | { promptTokens?: number; completionTokens?: number }
+                | undefined;
               if (usage && this._sessionId) {
                 this.sessions.addUsage(
                   this._sessionId,
@@ -1002,7 +1000,6 @@ export class Think<
       this._persistedMessageCache.set(safe.id, json);
     }
 
-
     this.messages = this.sessions.getHistory(this._sessionId);
   }
 
@@ -1017,7 +1014,6 @@ export class Think<
       this._persistedMessageCache.set(msg.id, JSON.stringify(msg));
     }
   }
-
 
   /**
    * Generate a session title from the first user message.
