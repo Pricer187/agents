@@ -259,7 +259,7 @@ export class Think<
         readonly: def.readonly,
         provider: def.readonly
           ? undefined
-          : (def.provider ?? new AgentContextProvider(this, def.label))
+          : new AgentContextProvider(this, def.label)
       });
     }
     this.sessions = mgr;
