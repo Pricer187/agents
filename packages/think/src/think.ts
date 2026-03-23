@@ -252,19 +252,20 @@ export class Think<
   }
 
   onStart() {
-    // Wire context blocks with SQLite-backed providers
+    // Wire context blocks — use shared (non-namespaced) providers so
+    // memory persists across session splits during compaction
     const blockDefs = this.getContextBlocks();
-    const contextConfig: ContextBlockConfig[] = blockDefs.map((def) => ({
-      ...def,
-      provider: def.readonly ? undefined : new AgentContextProvider(this, def.label),
-    }));
-
-    this.sessions = new SessionManager(this, {
-      exec: (query, ...values) => {
-        this.ctx.storage.sql.exec(query, ...values);
-      },
-      sessionOptions: contextConfig.length > 0 ? { context: contextConfig } : undefined,
-    });
+    const mgr = SessionManager.create(this);
+    for (const def of blockDefs) {
+      mgr.withContext(def.label, {
+        description: def.description,
+        defaultContent: def.defaultContent,
+        maxTokens: def.maxTokens,
+        readonly: def.readonly,
+        provider: def.readonly ? undefined : (def.provider ?? new AgentContextProvider(this, def.label)),
+      });
+    }
+    this.sessions = mgr;
 
     const existing = this.sessions.list();
     if (existing.length > 0) {
