@@ -17,6 +17,7 @@ type TestToolCallPart = Extract<
 
 export type Env = {
   TestChatAgent: DurableObjectNamespace<TestChatAgent>;
+  CustomSanitizeAgent: DurableObjectNamespace<CustomSanitizeAgent>;
   AgentWithSuperCall: DurableObjectNamespace<AgentWithSuperCall>;
   AgentWithoutSuperCall: DurableObjectNamespace<AgentWithoutSuperCall>;
   SlowStreamAgent: DurableObjectNamespace<SlowStreamAgent>;
@@ -133,19 +134,22 @@ export class TestChatAgent extends AIChatAgent<Env> {
     return this.hasPendingInteraction();
   }
 
-  waitForPendingInteractionResolutionForTest(options?: {
-    timeout?: number;
-    pollInterval?: number;
-  }): Promise<boolean> {
-    return this.waitForPendingInteractionResolution(options);
+  waitUntilStableForTest(options?: { timeout?: number }): Promise<boolean> {
+    return this.waitUntilStable(options);
+  }
+
+  resetTurnStateForTest(): void {
+    this.resetTurnState();
   }
 
   isChatTurnActiveForTest(): boolean {
-    return this.isChatTurnActive();
+    return (
+      this as unknown as { isChatTurnActive(): boolean }
+    ).isChatTurnActive();
   }
 
   async waitForIdleForTest(): Promise<void> {
-    await this.waitForIdle();
+    await (this as unknown as { waitForIdle(): Promise<void> }).waitForIdle();
   }
 
   getPersistedMessages(): ChatMessage[] {
@@ -389,6 +393,49 @@ export class TestChatAgent extends AIChatAgent<Env> {
 }
 
 /**
+ * Test agent that overrides sanitizeMessageForPersistence to strip custom data.
+ * Used to verify the user-overridable hook runs after built-in sanitization.
+ */
+export class CustomSanitizeAgent extends AIChatAgent<Env> {
+  async onChatMessage() {
+    return new Response("ok");
+  }
+
+  protected sanitizeMessageForPersistence(message: ChatMessage): ChatMessage {
+    return {
+      ...message,
+      parts: message.parts.map((part) => {
+        if (
+          "output" in part &&
+          part.output != null &&
+          typeof part.output === "object" &&
+          "content" in (part.output as Record<string, unknown>)
+        ) {
+          return {
+            ...part,
+            output: {
+              ...(part.output as Record<string, unknown>),
+              content: "[custom-redacted]"
+            }
+          };
+        }
+        return part;
+      }) as ChatMessage["parts"]
+    };
+  }
+
+  getPersistedMessages(): ChatMessage[] {
+    const rawMessages = (
+      this.sql`select * from cf_ai_chat_agent_messages order by created_at` ||
+      []
+    ).map((row) => {
+      return JSON.parse(row.message as string);
+    });
+    return rawMessages;
+  }
+}
+
+/**
  * Test agent that streams chunks slowly, useful for testing cancel/abort.
  *
  * Control via request body fields:
@@ -471,16 +518,28 @@ export class SlowStreamAgent extends AIChatAgent<Env> {
   }
 
   isChatTurnActiveForTest(): boolean {
-    return this.isChatTurnActive();
+    return (
+      this as unknown as { isChatTurnActive(): boolean }
+    ).isChatTurnActive();
   }
 
   async waitForIdleForTest(): Promise<boolean> {
-    await this.waitForIdle();
+    await (this as unknown as { waitForIdle(): Promise<void> }).waitForIdle();
     return true;
   }
 
+  waitUntilStableForTest(options?: { timeout?: number }): Promise<boolean> {
+    return this.waitUntilStable(options);
+  }
+
   abortActiveTurnForTest(): boolean {
-    return this.abortActiveTurn();
+    return (
+      this as unknown as { abortActiveTurn(): boolean }
+    ).abortActiveTurn();
+  }
+
+  resetTurnStateForTest(): void {
+    this.resetTurnState();
   }
 
   async saveSyntheticUserMessage(text: string): Promise<void> {
