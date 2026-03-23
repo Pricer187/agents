@@ -406,18 +406,6 @@ export class WebSocketChatTransport<
       streamController.abort();
     };
 
-    const sendResumeRequest = () => {
-      try {
-        agent.send(
-          JSON.stringify({
-            type: MessageType.CF_AGENT_STREAM_RESUME_REQUEST
-          })
-        );
-      } catch {
-        finish(() => {});
-      }
-    };
-
     const transport = this;
 
     return new ReadableStream<UIMessageChunk>({
@@ -452,6 +440,18 @@ export class WebSocketChatTransport<
 
         transport._resumeResolver = onResume;
         transport._resumeNoneResolver = onResumeNone;
+
+        const sendResumeRequest = () => {
+          try {
+            agent.send(
+              JSON.stringify({
+                type: MessageType.CF_AGENT_STREAM_RESUME_REQUEST
+              })
+            );
+          } catch {
+            finish(() => controller.close(), onResume, onResumeNone);
+          }
+        };
 
         const onMessage = (event: MessageEvent) => {
           try {
