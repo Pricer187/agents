@@ -198,7 +198,7 @@ export class Think<
    */
   private _persistedMessageCache: Map<string, string> = new Map();
 
-  private _sessionId: string | null = null;
+  protected _sessionId: string | null = null;
   private _abortControllers = new Map<string, AbortController>();
   private _clearGeneration = 0;
 
