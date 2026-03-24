@@ -67,11 +67,11 @@ export class TestAssistantSessionAgent extends Agent {
   }
 
   async forkSession(
-    _sessionId: string,
-    _atMessageId: string,
-    _newName: string
+    sessionId: string,
+    atMessageId: string,
+    newName: string
   ): Promise<Session> {
-    throw new Error("fork not implemented");
+    return this._sessions.fork(sessionId, atMessageId, newName);
   }
 
   // ── Compaction ─────────────────────────────────────────────────

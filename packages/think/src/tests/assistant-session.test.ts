@@ -258,7 +258,7 @@ describe("session — branching", () => {
     expect(branches.length).toBe(2);
   });
 
-  it.skip("forks a session at a specific message", async () => {
+  it("forks a session at a specific message", async () => {
     const agent = await freshAgent("branch-fork");
     const session = await agent.createSession("original");
 
